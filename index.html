@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>HQ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<meta name="theme-color" content="#EEF2F6" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Winter HQ" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<link rel="icon" type="image/svg+xml" href="icon.svg" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!--
+  HQ task board (web version).
+  This public file holds NO personal data. Tasks, section names, colors and countdowns live in the
+  PRIVATE repo bethanynark/hq-data (tasks.json) and are read/written with a per-device access key
+  that is stored only in that device's browser.
+-->
+<style>
+  :root {
+    --paper: #EEF2F6; --surface: #FFFFFF; --line: #D8E0E7; --line-soft: #E5ECF1;
+    --ink: #1E2B35; --muted: #627281; --faint: #9BACB9; --accent: #2F6E8F;
+    --high: #C0392B; --done: #4C8C6A; --ok: #4C8C6A; --warn: #B7791F;
+    --font-head: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
+    --font-body: 'Plus Jakarta Sans', -apple-system, 'Segoe UI', system-ui, sans-serif;
+    --shadow: 0 1px 2px rgba(45,36,24,.04), 0 6px 22px rgba(45,36,24,.07);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--paper); color: var(--ink); font-family: var(--font-body);
+    line-height: 1.45; -webkit-font-smoothing: antialiased;
+    padding: calc(14px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+  }
+  button, .pill, .check, .panel-head { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .wrap { max-width: 1160px; margin: 0 auto; }
+
+  /* Header */
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px 12px; flex-wrap: wrap; margin-bottom: 10px; }
+  .eyebrow { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--faint); font-weight: 600; margin-bottom: 4px; }
+  h1 { font-family: var(--font-head); font-weight: 600; font-size: 32px; letter-spacing: -.02em; }
+  h1 .accent { color: var(--accent); }
+  .head-right { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+  .cd { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+  .cd b { color: var(--ink); }
+  .sync { font: inherit; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .sync i { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); display: inline-block; }
+  .sync.ok i { background: var(--ok); }
+  .sync.busy i { background: var(--accent); animation: pulse 1s infinite; }
+  .sync.warn i { background: var(--warn); }
+  .sync.bad i, .sync.off i { background: var(--high); }
+  @keyframes pulse { 50% { opacity: .3; } }
+
+  .banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #FBEAE7; color: var(--high); border: 1px solid #F0C9C2; border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+  .banner button { font: inherit; font-size: 12px; font-weight: 700; border: 0; background: var(--high); color: #fff; border-radius: 8px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+
+  /* Settings */
+  .settings { margin-bottom: 12px; }
+  .settings h3 { font-family: var(--font-head); font-size: 16px; font-weight: 600; }
+  .settings p { font-size: 13px; color: var(--muted); }
+  .settings .row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* Grid + panels */
+  .area-name { font-weight: 700; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
+  .area-count { font-size: 12px; color: var(--faint); font-weight: 600; }
+  .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .quad-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: start; }
+  .stack { display: flex; flex-direction: column; gap: 10px; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--panel, var(--accent)); border-radius: 12px; padding: 9px 11px 8px; box-shadow: var(--shadow); }
+  .panel-head { display: flex; align-items: center; gap: 7px; margin-bottom: 7px; padding-bottom: 6px; border-bottom: 1px solid var(--line-soft); cursor: pointer; user-select: none; }
+  .panel-head .chev { margin-left: auto; color: var(--faint); font-size: 12px; transition: transform .15s; }
+  .panel.collapsed .panel-head { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+  .panel.collapsed .chev { transform: rotate(-90deg); }
+
+  .card { background: var(--paper); border: 1px solid var(--line-soft); border-left: 3px solid var(--line); border-radius: 12px; padding: 6px 9px; margin-bottom: 4px; display: flex; align-items: flex-start; gap: 8px; }
+  .check { width: 17px; height: 17px; border-radius: 5px; border: 1.5px solid var(--faint); flex: none; cursor: pointer; margin-top: 1px; position: relative; transition: .12s; background: var(--surface); }
+  .check:hover { border-color: var(--ink); }
+  .check.on { background: var(--done); border-color: var(--done); }
+  .check.on::after { content: "✓"; color: #fff; font-size: 11px; position: absolute; inset: 0; display: grid; place-items: center; }
+  .card-body { flex: 1; min-width: 0; }
+  .card-title { font-size: 13.5px; line-height: 1.25; overflow-wrap: anywhere; }
+  .card.done .card-title { color: var(--faint); text-decoration: line-through; }
+  .card-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 3px; align-items: center; }
+  .pill { font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 20px; background: var(--line-soft); color: var(--muted); cursor: pointer; border: 1px solid transparent; }
+  .pill.cadence { cursor: default; }
+  .pill.high { background: #FBEAE7; color: var(--high); }
+  .pill.week { background: #DEEBF3; color: var(--accent); border-color: #C3DCEA; }
+  .pill.ghost { background: transparent; border: 1px dashed var(--line); color: var(--faint); }
+  .pill.due { background: var(--surface); color: var(--muted); border-color: var(--line); }
+  .pill.due.soon { background: #FFF4DE; color: #9A6A12; border-color: #F1DDB0; }
+  .pill.due.over { background: #FBEAE7; color: var(--high); border-color: #F0C9C2; }
+  .pill.due.today { background: var(--high); color: #fff; border-color: var(--high); }
+  .card-actions { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .edit, .del { border: 0; background: transparent; color: var(--faint); cursor: pointer; font-size: 13px; padding: 0 2px; line-height: 1; }
+  .del { font-size: 16px; }
+  .edit:hover { color: var(--accent); }
+  .del:hover { color: var(--high); }
+
+  .add-row { margin: 3px 0 1px; }
+  .add-btn { border: 1px dashed var(--line); background: var(--surface); color: var(--muted); font: inherit; font-weight: 600; font-size: 12px; padding: 5px 10px; border-radius: 9px; cursor: pointer; width: 100%; transition: .12s; }
+  .add-btn:hover { border-color: var(--faint); color: var(--ink); }
+  .form { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 13px; margin-bottom: 10px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }
+  .form input, .form select { font: inherit; font-size: 14px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); width: 100%; }
+  .form input:focus, .form select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .form-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+  .flabel { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 600; color: var(--muted); }
+  .btn { font: inherit; font-weight: 600; font-size: 13px; padding: 9px 16px; border-radius: 9px; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+  .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .btn.danger { color: var(--high); }
+  .clearcomplete { display: inline-block; margin-top: 8px; font-size: 12px; color: var(--muted); cursor: pointer; text-decoration: underline; background: none; border: 0; font-family: inherit; }
+  .empty { text-align: center; color: var(--faint); font-size: 13px; padding: 10px 6px; }
+
+  .foot { text-align: center; color: var(--faint); font-size: 12px; margin-top: 16px; line-height: 1.8; }
+  .foot-link { color: var(--accent); cursor: pointer; text-decoration: underline; font-weight: 600; background: none; border: 0; font: inherit; }
+  .toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 13px; display: none; gap: 14px; align-items: center; box-shadow: var(--shadow); z-index: 10; max-width: calc(100vw - 24px); }
+  .toast.show { display: flex; }
+  .toast button { font: inherit; font-weight: 700; font-size: 13px; background: transparent; border: 0; color: #9FD3EA; cursor: pointer; }
+
+  @media (max-width: 980px) { .quad-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 560px) {
+    body { padding: calc(10px + env(safe-area-inset-top)) 10px calc(28px + env(safe-area-inset-bottom)); }
+    .quad-grid { grid-template-columns: 1fr; }
+    h1 { font-size: 27px; }
+    header { align-items: flex-start; }
+    .head-right { justify-content: flex-start; width: 100%; }
+    .panel { padding: 11px 12px 10px; }
+    .panel-head { padding-bottom: 8px; margin-bottom: 9px; }
+    .area-name { font-size: 14px; }
+    .card { padding: 10px 10px; gap: 11px; margin-bottom: 6px; }
+    .check { width: 24px; height: 24px; border-radius: 7px; margin-top: 0; }
+    .check.on::after { font-size: 15px; }
+    .card-title { font-size: 15.5px; line-height: 1.3; }
+    .card-meta { gap: 7px; margin-top: 7px; }
+    .pill { font-size: 12px; padding: 3px 10px; }
+    .card-actions { gap: 12px; }
+    .edit { font-size: 18px; padding: 2px 6px; }
+    .del { font-size: 20px; padding: 2px 6px; }
+    .add-btn { padding: 11px; font-size: 14px; }
+    .form input, .form select { font-size: 16px; padding: 11px; }
+    .btn { padding: 11px 18px; font-size: 15px; }
+    .cd, .sync { font-size: 12.5px; padding: 5px 11px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="eyebrow" id="eyebrow">Task Board</div>
+      <h1 id="h1"><span class="accent">HQ</span></h1>
+    </div>
+    <div class="head-right">
+      <span id="countdowns" style="display:contents"></span>
+      <button class="sync" id="sync" title="Sync settings"><i></i><span id="synctxt">…</span></button>
+    </div>
+  </header>
+  <div id="banner"></div>
+  <div id="settings"></div>
+  <main id="main"></main>
+  <div class="foot">
+    <span id="footmsg"></span><br>
+    <button class="foot-link" id="exp">Export backup</button> · <button class="foot-link" id="imp">Restore backup</button>
+    <input type="file" id="impfile" accept="application/json,.json" style="display:none" />
+  </div>
+  <div class="toast" id="toast"><span id="toastmsg"></span><button id="toastundo">Undo</button></div>
+</div>
+
+<script>
+/* ================= Config ================= */
+const OWNER = "bethanynark", DATA_REPO = "hq-data", DATA_PATH = "tasks.json";
+const API = `https://api.github.com/repos/${OWNER}/${DATA_REPO}/contents/${DATA_PATH}`;
+const K = { token: "hq-token", doc: "hq-doc", sha: "hq-sha", pending: "hq-pending", meta: "hq-meta", collapsed: "hq-collapsed" };
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const DEFAULT_SETTINGS = { u: 0, season: "", areas: [{ key: "todo", label: "To do", color: "#2F6E8F" }], columns: [["todo"]], countdowns: [] };
+const AUTO_SYNC_MS = 60000;
+
+/* ================= State ================= */
+function ls(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
+function lsSet(k, v){ try { if (v === null || v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e){} }
+function parseJSON(s){ if (!s) return null; try { return JSON.parse(s); } catch(e){ return null; } }
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+const now = () => Date.now();
+const $ = (id) => document.getElementById(id);
+
+let token = ls(K.token) || "";
+let doc = parseJSON(ls(K.doc)) || { version: 1, settings: DEFAULT_SETTINGS, tasks: [] };
+let sha = ls(K.sha) || null;
+let pending = ls(K.pending) === "1";
+let meta = parseJSON(ls(K.meta)) || { lastExport: null, lastSync: null };
+let collapsed = parseJSON(ls(K.collapsed)) || {};
+let openForm = null, showSettings = false;
+let syncState = token ? "syncing" : "local";
+let undoSnap = null, toastTimer = null, pushTimer = null, syncing = false, syncAgain = false, changeSeq = 0;
+
+// One-time setup link: https://.../hq/#key=XXXX saves the key on this device, then hides it from the address bar
+(function(){
+  const m = location.hash.match(/key=([^&]+)/);
+  if (m){ token = decodeURIComponent(m[1]).trim(); lsSet(K.token, token); history.replaceState(null, "", location.pathname + location.search); }
+})();
+
+function areasMap(){ const m = {}; (doc.settings.areas || []).forEach(a => m[a.key] = a); return m; }
+function liveTasks(){ return doc.tasks.filter(t => !t.deleted); }
+function saveLocal(){ lsSet(K.doc, JSON.stringify(doc)); lsSet(K.sha, sha); lsSet(K.pending, pending ? "1" : "0"); }
+function commit(){ pending = true; changeSeq++; saveLocal(); render(); schedulePush(); }
+function schedulePush(){ clearTimeout(pushTimer); pushTimer = setTimeout(sync, 1200); }
+function touch(t){ t.u = now(); }
+
+function normalize(){
+  if (!doc.settings || !Array.isArray(doc.settings.areas) || !doc.settings.areas.length) doc.settings = DEFAULT_SETTINGS;
+  const A = areasMap(), fallback = A.life ? "life" : doc.settings.areas[0].key;
+  doc.tasks.forEach(t => {
+    if (!t.id) t.id = uid();
+    if (!t.u) t.u = 1;
+    if (!t.cadence) t.cadence = "once";
+    if (!t.deleted && !A[t.area]) t.area = fallback;
+  });
+  const cutoff = now() - 30 * 86400000;           // forget deleted tasks after 30 days
+  doc.tasks = doc.tasks.filter(t => !(t.deleted && t.u < cutoff));
+}
+
+/* ================= Repeating tasks ================= */
+function periodStart(cad, ts){
+  const d = new Date(ts); d.setHours(0,0,0,0);
+  if (cad === "weekly") d.setDate(d.getDate() - ((d.getDay() + 6) % 7));   // Monday
+  if (cad === "monthly") d.setDate(1);
+  return d.getTime();
+}
+function resetRecurring(){
+  let changed = false; const n = now();
+  doc.tasks.forEach(t => {
+    if (t.deleted || !t.done || t.cadence === "once") return;
+    if (!t.lastDone){ t.lastDone = n; return; }
+    const ps = periodStart(t.cadence, n);
+    if (t.lastDone < ps){ t.done = false; t.u = Math.max(t.u || 0, ps); changed = true; }
+  });
+  return changed;
+}
+
+/* ================= Sync with private GitHub repo ================= */
+function b64encode(str){
+  const bytes = new TextEncoder().encode(str); let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function b64decode(b64){
+  const bin = atob(b64.replace(/\s/g, "")); const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+function decodeDoc(content){
+  const d = JSON.parse(b64decode(content));
+  if (!d.settings) d.settings = DEFAULT_SETTINGS;
+  if (!Array.isArray(d.tasks)) d.tasks = [];
+  return d;
+}
+function canon(d){ return JSON.stringify({ s: d.settings, t: [...d.tasks].sort((x, y) => x.id < y.id ? -1 : x.id > y.id ? 1 : 0) }); }
+// Merge two copies: for each task the most recently changed version wins (deletes included)
+function merge(local, remote){
+  const map = new Map();
+  remote.tasks.forEach(t => map.set(t.id, t));
+  local.tasks.forEach(t => { const r = map.get(t.id); if (!r || (t.u || 0) > (r.u || 0)) map.set(t.id, t); });
+  const seen = new Set(), tasks = [];
+  [...remote.tasks, ...local.tasks].forEach(t => { if (!seen.has(t.id)){ seen.add(t.id); tasks.push(map.get(t.id)); } });
+  const settings = ((local.settings || {}).u || 0) > ((remote.settings || {}).u || 0) ? local.settings : remote.settings;
+  return { version: 1, settings, tasks };
+}
+async function gh(method, body){
+  const r = await fetch(API, {
+    method, cache: "no-store",
+    headers: Object.assign({ Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }, body ? { "Content-Type": "application/json" } : {}),
+    body: body ? JSON.stringify(body) : undefined
+  });
+  let j = null; try { j = await r.json(); } catch(e){}
+  return { status: r.status, ok: r.ok, j };
+}
+function httpErr(status){ const e = new Error("HTTP " + status); e.status = status; return e; }
+
+async function sync(){
+  if (!token){ setSync("local"); return; }
+  if (syncing){ syncAgain = true; return; }
+  syncing = true; clearTimeout(pushTimer); setSync("syncing");
+  let next = "ok";
+  try {
+    for (let attempt = 0; attempt < 4; attempt++){
+      const startSeq = changeSeq;
+      const g = await gh("GET");
+      let remote = null;
+      if (g.status === 404 && !sha) remote = null;
+      else if (g.ok) { remote = decodeDoc(g.j.content); sha = g.j.sha; }
+      else throw httpErr(g.status);
+      doc = remote ? merge(doc, remote) : doc;
+      normalize();
+      if (remote && canon(doc) === canon(remote)){ if (changeSeq === startSeq) pending = false; break; }
+      const body = { message: "Update tasks", content: b64encode(JSON.stringify(Object.assign({}, doc, { updatedAt: new Date().toISOString() }), null, 1)) };
+      if (sha) body.sha = sha;
+      const p = await gh("PUT", body);
+      if (p.ok){ sha = p.j.content.sha; if (changeSeq === startSeq) pending = false; else syncAgain = true; break; }
+      if (p.status === 409 || p.status === 422) continue;     // another device saved first: merge again
+      throw httpErr(p.status);
+    }
+    meta.lastSync = now(); lsSet(K.meta, JSON.stringify(meta));
+  } catch(e){
+    next = (e.status === 401 || e.status === 403 || e.status === 404) ? "badkey" : (!e.status || navigator.onLine === false) ? "offline" : "error";
+  } finally {
+    saveLocal();
+    syncing = false;
+    setSync(next);
+    if (!openForm) render(); else renderChrome();
+    if (syncAgain){ syncAgain = false; setTimeout(sync, 300); }
+  }
+}
+function setSync(s){ syncState = s; renderChrome(); }
+
+/* ================= Dates ================= */
+function parseDay(s){ const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); }
+function daysUntil(s){ const t = new Date(); t.setHours(0,0,0,0); return Math.round((parseDay(s) - t) / 86400000); }
+function dueLabel(s){
+  const n = daysUntil(s), d = parseDay(s), md = MON[d.getMonth()] + " " + d.getDate();
+  if (n < 0) return { cls: "over", txt: md + " · overdue" };
+  if (n === 0) return { cls: "today", txt: "Due today" };
+  if (n === 1) return { cls: "soon", txt: "Due tomorrow" };
+  if (n <= 7) return { cls: "soon", txt: md + " · " + n + "d" };
+  return { cls: "", txt: md };
+}
+function ago(ts){
+  if (!ts) return "never";
+  const s = Math.round((now() - ts) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.round(s / 60) + " min ago";
+  if (s < 86400) return Math.round(s / 3600) + " hr ago";
+  return Math.round(s / 86400) + " days ago";
+}
+function esc(s){ return String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m])); }
+function cadenceLabel(c){ return { daily: "Daily", weekly: "Weekly", monthly: "Monthly", once: "One-time" }[c] || c; }
+
+/* ================= Render ================= */
+function renderChrome(){
+  const st = doc.settings;
+  document.title = (st.season ? st.season + " " : "") + "HQ";
+  $("h1").innerHTML = (st.season ? esc(st.season) + " " : "") + '<span class="accent">HQ</span>';
+  const open = liveTasks().filter(t => !t.done).length;
+  $("eyebrow").textContent = open + (open === 1 ? " task open" : " tasks open");
+  $("countdowns").innerHTML = (st.countdowns || []).map(c => ({ c, n: daysUntil(c.date) })).filter(x => x.n >= 0)
+    .map(({c, n}) => `<span class="cd">${esc(c.label)} <b>${n === 0 ? "today!" : n === 1 ? "tomorrow" : "in " + n + " days"}</b></span>`).join("");
+
+  const S = {
+    local:   ["off",  "This device only"],
+    syncing: ["busy", "Syncing…"],
+    ok:      pending ? ["busy", "Saving…"] : ["ok", "Synced"],
+    offline: ["warn", "Offline · will sync"],
+    error:   ["warn", "Sync hiccup · retrying"],
+    badkey:  ["bad",  "Key problem"],
+  }[syncState] || ["busy", "…"];
+  $("sync").className = "sync " + S[0];
+  $("synctxt").textContent = S[1];
+
+  let banner = "";
+  if (!token) banner = `<div class="banner"><span>This device isn't connected yet, so changes only save here.</span><button data-act="settings">Connect</button></div>`;
+  else if (syncState === "badkey") banner = `<div class="banner"><span>GitHub didn't accept this device's key (it may have expired). Your changes are safe here until it's fixed.</span><button data-act="settings">Fix</button></div>`;
+  $("banner").innerHTML = banner;
+
+  $("settings").innerHTML = showSettings ? settingsHTML() : "";
+  $("footmsg").textContent = token
+    ? "Saved privately to GitHub and on this device. Last sync: " + ago(meta.lastSync) + "."
+    : "Saved on this device only.";
+}
+function settingsHTML(){
+  if (!token) return `<div class="form settings">
+      <h3>Connect this device</h3>
+      <p>Paste the access key, or open the phone setup link on this device.</p>
+      <input id="s-key" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false" />
+      <div class="form-actions"><button class="btn" data-act="settings">Close</button><button class="btn primary" data-act="connect">Connect</button></div>
+    </div>`;
+  return `<div class="form settings">
+      <h3>Sync</h3>
+      <p>Connected. Tasks are stored in the private GitHub repo <b>${OWNER}/${DATA_REPO}</b>. Last sync: ${ago(meta.lastSync)}.</p>
+      <div class="row">
+        <button class="btn primary" data-act="syncnow">Sync now</button>
+        <button class="btn" data-act="phonelink">Copy setup link for another device</button>
+        <button class="btn danger" data-act="disconnect">Disconnect this device</button>
+        <button class="btn" data-act="settings">Close</button>
+      </div>
+    </div>`;
+}
+function taskCard(t){
+  const A = areasMap(), c = (A[t.area] || {}).color || "var(--line)";
+  const cad = t.cadence === "once" ? "" : `<span class="pill cadence">${cadenceLabel(t.cadence)}</span>`;
+  let due = "";
+  if (t.due){ const dl = dueLabel(t.due); due = `<span class="pill due ${t.done ? "" : dl.cls}" data-act="edit" data-id="${t.id}">${dl.txt}</span>`; }
+  return `<div class="card ${t.done ? "done" : ""}" style="border-left-color:${c}">
+    <div class="check ${t.done ? "on" : ""}" data-act="toggle" data-id="${t.id}" role="checkbox" aria-checked="${!!t.done}"></div>
+    <div class="card-body">
+      <div class="card-title">${esc(t.title)}</div>
+      <div class="card-meta">
+        ${due}${cad}
+        <span class="pill ${t.high ? "high" : "ghost"}" data-act="high" data-id="${t.id}">${t.high ? "High" : "Flag"}</span>
+        <span class="pill ${t.week ? "week" : "ghost"}" data-act="week" data-id="${t.id}">${t.week ? "This week" : "+ Week"}</span>
+      </div>
+    </div>
+    <div class="card-actions">
+      <button class="edit" data-act="edit" data-id="${t.id}" title="Edit / move" aria-label="Edit">✎</button>
+      <button class="del" data-act="del" data-id="${t.id}" title="Delete" aria-label="Delete">✕</button>
+    </div>
+  </div>`;
+}
+function panelHTML(a){
+  const area = areasMap()[a]; if (!area) return "";
+  const items = liveTasks().map((t, i) => [t, i]).filter(([t]) => t.area === a)
+    .sort(([x, i], [y, j]) => (x.done ? 1 : 0) - (y.done ? 1 : 0) || (x.due || "9999").localeCompare(y.due || "9999") || i - j)
+    .map(([t]) => t);
+  const open = items.filter(t => !t.done).length, isCol = !!collapsed[a];
+  let html = `<section class="panel ${isCol ? "collapsed" : ""}" style="--panel:${area.color}">
+    <div class="panel-head" data-act="collapse" data-id="${a}">
+      <span class="swatch" style="background:${area.color}"></span>
+      <span class="area-name">${esc(area.label)}</span>
+      <span class="area-count">${open} open</span>
+      <span class="chev">▾</span>
+    </div>`;
+  if (!isCol){
+    html += items.map(t => (openForm && openForm.type === "edit" && openForm.id === t.id) ? editForm(t) : taskCard(t)).join("");
+    if (!items.length && !(openForm && openForm.area === a)) html += `<div class="empty">Nothing here yet</div>`;
+    html += (openForm && openForm.type === "add" && openForm.area === a) ? addForm(a)
+      : `<div class="add-row"><button class="add-btn" data-act="add" data-id="${a}">+ Add</button></div>`;
+    if (items.some(t => t.done)) html += `<button class="clearcomplete" data-act="clear" data-id="${a}">Clear completed</button>`;
+  }
+  return html + `</section>`;
+}
+function columns(){
+  const A = areasMap(), cols = (doc.settings.columns || []).map(c => c.filter(k => A[k])).filter(c => c.length);
+  const used = new Set(cols.flat());
+  doc.settings.areas.forEach(a => { if (!used.has(a.key)) cols.push([a.key]); });
+  return cols;
+}
+function addForm(a){
+  return `<div class="form" data-form>
+    <input id="f-title" placeholder="What needs doing?" />
+    <div class="form-grid">
+      <select id="f-cad"><option value="once">One-time</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select>
+      <select id="f-flag"><option value="none">Normal priority</option><option value="week">This week</option><option value="high">High priority</option></select>
+    </div>
+    <label class="flabel">Due date (optional)<input type="date" id="f-due" /></label>
+    <div class="form-actions"><button class="btn" data-act="cancel">Cancel</button><button class="btn primary" data-act="saveadd" data-id="${a}">Add task</button></div>
+  </div>`;
+}
+function editForm(t){
+  return `<div class="form" data-form>
+    <input id="e-title" value="${esc(t.title)}" />
+    <div class="form-grid">
+      <select id="e-area" title="Section">${doc.settings.areas.map(a => `<option value="${a.key}" ${a.key === t.area ? "selected" : ""}>${esc(a.label)}</option>`).join("")}</select>
+      <select id="e-cad" title="Repeats">${["once","daily","weekly","monthly"].map(c => `<option value="${c}" ${c === t.cadence ? "selected" : ""}>${cadenceLabel(c)}</option>`).join("")}</select>
+    </div>
+    <label class="flabel">Due date (optional, clear it to remove)<input type="date" id="e-due" value="${t.due || ""}" /></label>
+    <div class="form-actions"><button class="btn" data-act="cancel">Cancel</button><button class="btn primary" data-act="saveedit" data-id="${t.id}">Save</button></div>
+  </div>`;
+}
+function render(){
+  renderChrome();
+  $("main").innerHTML = '<div class="quad-grid">' + columns().map(col =>
+    col.length === 1 ? panelHTML(col[0]) : '<div class="stack">' + col.map(panelHTML).join("") + '</div>'
+  ).join("") + '</div>';
+  const f = document.querySelector("#main .form input");
+  if (f){ f.focus({ preventScroll: true }); if (f.id === "e-title") f.setSelectionRange(f.value.length, f.value.length); }
+}
+
+/* ================= Actions ================= */
+function val(id){ const e = $(id); return e ? e.value.trim() : ""; }
+function find(id){ return doc.tasks.find(t => t.id === id); }
+function snapshotForUndo(){ undoSnap = JSON.stringify(liveTasks()); }
+// Make the board's tasks exactly match `list` (used by Undo and Restore), as a syncable change
+function replaceTasks(list){
+  const n = now(), inc = new Map(list.map(t => [t.id || uid(), t])), out = [];
+  doc.tasks.forEach(t => {
+    if (inc.has(t.id)){ const x = Object.assign({}, inc.get(t.id), { id: t.id, u: n }); delete x.deleted; out.push(x); inc.delete(t.id); }
+    else if (!t.deleted) out.push(Object.assign({}, t, { deleted: true, u: n }));
+    else out.push(t);
+  });
+  inc.forEach((t, id) => { const x = Object.assign({}, t, { id, u: n }); delete x.deleted; out.push(x); });
+  doc.tasks = out; normalize();
+}
+function showToast(text, canUndo){
+  $("toastmsg").textContent = text;
+  $("toastundo").style.display = canUndo ? "" : "none";
+  $("toast").classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").classList.remove("show"), 8000);
+}
+
+document.addEventListener("click", async (e) => {
+  const el = e.target.closest("[data-act]"); if (!el) return;
+  const act = el.dataset.act, id = el.dataset.id, t = id ? find(id) : null;
+  switch (act){
+    case "toggle": t.done = !t.done; if (t.done) t.lastDone = now(); touch(t); commit(); break;
+    case "high": t.high = !t.high; touch(t); commit(); break;
+    case "week": t.week = !t.week; touch(t); commit(); break;
+    case "del":
+      snapshotForUndo(); t.deleted = true; touch(t); commit();
+      showToast(`Deleted "${t.title}"`, true); break;
+    case "clear":
+      snapshotForUndo();
+      doc.tasks.forEach(x => { if (x.area === id && x.done && !x.deleted){ if (x.cadence === "once") x.deleted = true; else x.done = false; touch(x); } });
+      commit(); showToast("Cleared completed tasks", true); break;
+    case "collapse": collapsed[id] = !collapsed[id]; lsSet(K.collapsed, JSON.stringify(collapsed)); render(); break;
+    case "add": openForm = { type: "add", area: id }; render(); break;
+    case "edit": openForm = { type: "edit", id }; render(); break;
+    case "cancel": openForm = null; render(); break;
+    case "saveadd": {
+      const title = val("f-title"); if (!title){ $("f-title").focus(); return; }
+      const flag = val("f-flag"), due = val("f-due");
+      const nt = { id: uid(), area: id, title, cadence: val("f-cad"), high: flag === "high", week: flag === "week" || flag === "high", done: false, u: now() };
+      if (due) nt.due = due;
+      doc.tasks.push(nt); openForm = null; commit(); break;
+    }
+    case "saveedit": {
+      if (!t){ openForm = null; render(); return; }
+      const title = val("e-title"); if (!title){ $("e-title").focus(); return; }
+      t.title = title; t.area = val("e-area"); t.cadence = val("e-cad");
+      const due = val("e-due"); if (due) t.due = due; else delete t.due;
+      touch(t); openForm = null; commit(); break;
+    }
+    case "settings": showSettings = !showSettings; renderChrome(); break;
+    case "connect": {
+      const k = val("s-key"); if (!k) return;
+      token = k; lsSet(K.token, token); showSettings = false; renderChrome(); sync(); break;
+    }
+    case "syncnow": sync(); break;
+    case "phonelink": {
+      const link = location.origin + location.pathname + "#key=" + encodeURIComponent(token);
+      try { await navigator.clipboard.writeText(link); showToast("Setup link copied. Open it once on the other device, then delete wherever you pasted it.", false); }
+      catch(err){ prompt("Copy this setup link:", link); }
+      break;
+    }
+    case "disconnect":
+      if (!confirm("Disconnect this device? Your tasks stay safe on GitHub; this device just stops syncing until you reconnect.")) return;
+      token = ""; lsSet(K.token, null); showSettings = false; setSync("local"); render(); break;
+  }
+});
+$("sync").onclick = () => { showSettings = !showSettings; renderChrome(); };
+$("toastundo").onclick = () => {
+  if (!undoSnap) return;
+  replaceTasks(JSON.parse(undoSnap)); undoSnap = null; commit();
+  $("toast").classList.remove("show");
+};
+document.addEventListener("keydown", (e) => {
+  const form = e.target.closest && e.target.closest("[data-form]"); if (!form) return;
+  if (e.key === "Enter" && e.target.tagName === "INPUT"){ const p = form.querySelector(".btn.primary"); if (p) p.click(); }
+  if (e.key === "Escape"){ openForm = null; render(); }
+});
+
+/* ================= Backup ================= */
+$("exp").onclick = () => {
+  const payload = JSON.stringify({ tasks: liveTasks(), settings: doc.settings, savedAt: new Date().toISOString() }, null, 2);
+  const url = URL.createObjectURL(new Blob([payload], { type: "application/json" }));
+  const d = new Date(), stamp = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  const a = document.createElement("a"); a.href = url; a.download = `hq-backup-${stamp}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  meta.lastExport = now(); lsSet(K.meta, JSON.stringify(meta));
+  showToast("Backup downloaded.", false);
+};
+$("imp").onclick = () => $("impfile").click();
+$("impfile").onchange = (e) => {
+  const file = e.target.files && e.target.files[0]; e.target.value = ""; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const data = parseJSON(reader.result);
+    if (!data || !Array.isArray(data.tasks)){ alert("That file doesn't look like an HQ backup."); return; }
+    const when = data.savedAt ? new Date(data.savedAt).toLocaleString() : "an unknown date";
+    if (!confirm(`Replace your board with the backup from ${when} (${data.tasks.length} tasks)? This syncs to all your devices. You can Undo right after.`)) return;
+    snapshotForUndo();
+    if (data.settings && Array.isArray(data.settings.areas)) doc.settings = Object.assign({}, data.settings, { u: now() });
+    replaceTasks(data.tasks.filter(t => !t.deleted)); commit();
+    showToast("Backup restored.", true);
+  };
+  reader.readAsText(file);
+};
+
+/* ================= Start ================= */
+normalize();
+resetRecurring();
+render();
+sync();
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  if (resetRecurring()) commit(); else if (!openForm) render();
+  sync();
+});
+window.addEventListener("online", () => sync());
+setInterval(() => { if (!document.hidden && !openForm) sync(); }, AUTO_SYNC_MS);
+// Another tab on this device changed the board: show it
+window.addEventListener("storage", (e) => {
+  if (e.key === K.doc && e.newValue){ doc = parseJSON(e.newValue) || doc; sha = ls(K.sha); if (!openForm) render(); }
+  if (e.key === K.token){ token = e.newValue || ""; renderChrome(); }
+});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
